@@ -5,6 +5,6 @@
 window.VEKTOR_CONFIG = {
   maintenance: false, // true — работа локально, очередь прогресса досылается после переключения
   metrikaId: '114309274', // номер счётчика Яндекс Метрики (только цифры); пусто — Метрика выключена
-  supabaseUrl: 'https://spyyhlatppyhmnmaksin.supabase.co',
-  supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNweXlobGF0cHB5aG1ubWFrc2luIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIwOTcxNjksImV4cCI6MjEwNzY3MzE2OX0.ItO5SrGq7BIAbXLJj4LW6tZED79Dwg3BSyY5EYcjcww',
+  supabaseUrl: 'https://vektorstudy.ru',
+  supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1MjU4MjU2LCJleHAiOjIxMTA2MTgyNTZ9.6j0goiCOrC1Xs4tEUlE493nIfZOMAcImBs6vxd1_qbs',
 };
