@@ -104,10 +104,13 @@
       e.preventDefault();
       if (!f.login.value.trim() || !f.password.value.trim()) { out.className = 'feedback bad'; out.textContent = 'Впиши логин и пароль с бумажки'; return; }
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true; out.className = 'feedback'; out.textContent = 'Входим…';
+      window.VEKTOR_METRIKA?.goal('student_login_attempt');
       try {
         const r = await call('login', { login: f.login.value, password: f.password.value });
+        window.VEKTOR_METRIKA?.goal('student_login_success');
         startSession(r);
       } catch (err) {
+        window.VEKTOR_METRIKA?.goal('student_login_error', { kind: err.status ? 'rejected' : 'network' });
         out.className = 'feedback bad'; out.textContent = err.status ? err.message : 'Нет связи с сервером. Проверь интернет и попробуй ещё раз.';
         btn.disabled = false;
       }

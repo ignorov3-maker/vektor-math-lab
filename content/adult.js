@@ -32,6 +32,7 @@
       ${!reset?`<label>Пароль<input type="password" name="password" autocomplete="${registering||change?'new-password':'current-password'}" required minlength="${studentRecovery?6:8}" maxlength="72"></label>`:''}
       ${registering?'<label><input type="checkbox" name="consent" required> Я принимаю согласие на обработку данных</label><button type="button" class="secondary" data-legal="consent">Прочитать согласие</button><button type="button" class="secondary" data-legal="privacy">Политика данных</button><div id="legal-text"></div>':''}
       ${registering||reset?'<div id="adult-captcha"></div>':''}<p id="adult-message" role="status"></p><button type="submit">${registering?'Зарегистрироваться':reset?'Отправить ссылку':change?'Сохранить пароль':'Войти'}</button>${!studentRecovery&&mode==='login'?'<p class="small" style="margin:12px 0 0;text-align:center"><button type="button" class="link" data-mode="request">Забыли пароль?</button></p>':''}${!studentRecovery&&(reset||change)?'<p class="small" style="margin:12px 0 0;text-align:center"><button type="button" class="link" data-mode="login">Вернуться ко входу</button></p>':''}</form></div>${why}</div>`;
+    host.classList.remove('ym-hide-content');
     const sub=document.getElementById('adult-sub');if(sub)sub.hidden=studentRecovery;
     if (registering && !publicCfg.signup_open) {message('Регистрация скоро откроется');host.querySelector('[type=submit]').disabled=true;}
     if ((registering && publicCfg.signup_open)||reset) mountCaptcha();
@@ -46,6 +47,7 @@
   }
   async function cabinet() {
     if (sess.role==='tutor'&&!/tutor\.html$/.test(location.pathname)) {location.replace('tutor.html');return;}
+    host.classList.add('ym-hide-content');
     const api=window.VEKTOR_ADULT;
     if (api.renderCabinet) await api.renderCabinet();
     else host.innerHTML='<p>Вы вошли. Кабинет готовится.</p><button data-logout>Выйти</button><p id="adult-message"></p>';
@@ -61,12 +63,17 @@
     if(e.target.id!=='adult-form')return;e.preventDefault();const f=e.target, b=f.querySelector('[type=submit]');b.disabled=true;
     try {
       let r;
-      if(mode==='login'){r=await rpc('vektor_adult_login',{p_email:f.email.value,p_password:f.password.value,p_device:device()});sess=r;localStorage.setItem('vektor-adult',JSON.stringify(r));await cabinet();return;}
+      if(mode==='login'){
+        window.VEKTOR_METRIKA?.goal('adult_login_attempt',{kind:role});
+        r=await rpc('vektor_adult_login',{p_email:f.email.value,p_password:f.password.value,p_device:device()});
+        window.VEKTOR_METRIKA?.goal('adult_login_success',{kind:role});
+        sess=r;localStorage.setItem('vektor-adult',JSON.stringify(r));await cabinet();return;
+      }
       if(mode==='register'){if(!f.consent.checked)throw Error('Примите согласие');r=await rpc('vektor_adult_register',{p_email:f.email.value,p_password:f.password.value,p_role:role,p_consent_version:publicCfg.consent_version,p_captcha:captchaToken});}
       if(mode==='request')r=await rpc(studentRecovery?'vektor_student_reset_request':'vektor_adult_reset_request',{p_email:f.email.value,p_captcha:captchaToken});
       if(mode==='reset'){r=await rpc(studentRecovery?'vektor_student_reset':'vektor_adult_reset',{p_token:mailToken,p_password:f.password.value});mailToken='';mode=studentRecovery?'request':'login';loginForm();}
       message(r.message||'Готово. Теперь можно войти.');
-    }catch(err){message(err.message,true);if(window.smartCaptcha)window.smartCaptcha.reset();captchaToken='';}finally{b.disabled=false;}
+    }catch(err){if(mode==='login')window.VEKTOR_METRIKA?.goal('adult_login_error',{kind:role});message(err.message,true);if(window.smartCaptcha)window.smartCaptcha.reset();captchaToken='';}finally{b.disabled=false;}
   });
   window.VEKTOR_ADULT={rpc,esc,host,get session(){return sess;},role,cabinet,message};
   async function init(){

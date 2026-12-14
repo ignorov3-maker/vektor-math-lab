@@ -9,9 +9,6 @@
   if (!id || navigator.webdriver || (local && !window.__ymTest)) { window.VEKTOR_METRIKA = { goal: function () {} }; return; }
   window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
   window.ym.l = +new Date();
-  var s = document.createElement('script'); s.async = true; s.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + id;
-  document.head.appendChild(s);
-  window.ym(id, 'init', { clickmap: true, trackLinks: true, accurateTrackBounce: true, trackHash: true, webvisor: true, ssr: false, referrer: document.referrer, url: location.href });
 
   // разметка приватных мест: поля ввода, реплики ученика, имя
   var PRIVATE = '.msg.user, [data-ym-private], #student-name, #avatar, .bip-dock .bipych-bubble';
@@ -29,7 +26,11 @@
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  // Скрываем уже созданные элементы до загрузки внешнего скрипта Вебвизора.
+  if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
+  var s = document.createElement('script'); s.async = true; s.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + id;
+  document.head.appendChild(s);
+  window.ym(id, 'init', { clickmap: true, trackLinks: true, accurateTrackBounce: true, trackHash: true, webvisor: true, ssr: false, referrer: document.referrer, url: location.href });
 
   // в параметры цели — только короткие технические поля
   var KEEP = { level: 1, topic: 1, stage: 1, step: 1, mode: 1, k: 1, from: 1, known: 1, misses: 1, right: 1, total: 1, passed: 1, ok: 1, try: 1, hints: 1, sec: 1, skip: 1, miss: 1, pick: 1, bug: 1, kind: 1, to: 1, mood: 1, mistake: 1 };
