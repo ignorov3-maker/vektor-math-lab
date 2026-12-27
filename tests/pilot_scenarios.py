@@ -1,5 +1,43 @@
 """Проверки новых RPC пилота на изолированной БД из supabase_scenarios.py."""
 def run(psql, rep):
+    rep('Админка: история входов, роли, класс, окно, доступ, приватность', psql(r"""
+begin;
+do $$declare cid int;othercid int;s int;other int;idle int;a int;tid int;t text;nt text;st text;r jsonb;account jsonb;begin
+ insert into vk_classes(name) values('activity-a') returning id into cid;
+ insert into vk_classes(name) values('activity-b') returning id into othercid;
+ insert into vk_students(login,label,pass_hash,class_id) values('activity-student','PRIVATE CHILD','secret-hash',cid) returning id into s;
+ insert into vk_students(login,pass_hash,class_id) values('activity-idle','test',cid) returning id into idle;
+ insert into vk_students(login,pass_hash,class_id) values('activity-other','test',othercid) returning id into other;
+ insert into vk_teachers(login,pass_hash,is_admin) values('activity-admin','test',true) returning id into tid;
+ t:=vk_new_session('teacher',tid);
+ insert into vk_teachers(login,pass_hash) values('activity-teacher','test') returning id into tid;
+ nt:=vk_new_session('teacher',tid);
+ insert into vk_adults(role,email,pass_hash) values('parent','private-activity@example.invalid','test') returning id into a;
+ insert into vk_links values(s,a,'parent',now());
+ st:=vk_new_session('student',s);perform vk_new_session('parent',a);perform vk_new_session('student',other);
+ insert into vk_audit(ts,actor_role,actor_id,action,ip_hash) values(now()-interval '2 days','student',s,'login','PRIVATE-IP'),(now()-interval '40 days','student',idle,'login',null),(now()-interval '1 day','student',s,'login_failed',null);
+ insert into vk_events(event_id,student_id,type,data) values('activity-event',s,'attempt','{"ok":true}');
+ r:=vektor_admin_activity(t,'activity-a',7);
+ if (r->>'total_accounts')::int<>3 or (r->>'logged_accounts')::int<>2 or (r->>'total_logins')::int<>3 or (r->>'returning_accounts')::int<>1 or (r->>'learning_students')::int<>1 then raise exception 'incorrect summary %',r;end if;
+ select x into account from jsonb_array_elements(r->'accounts') x where x->>'login'='activity-student';
+ if account->>'login_count'<>'2' or account->>'event_count'<>'1' or account->>'login_days'<>'2' then raise exception 'incorrect per-account %',account;end if;
+ select x into account from jsonb_array_elements(r->'accounts') x where x->>'login'='activity-idle';
+ if account->>'login_count'<>'0' or account->>'last_known_login' is null then raise exception 'idle last known %',account;end if;
+ if (select sum((x->>'logins')::int) from jsonb_array_elements(r->'daily') x)<>3 then raise exception 'daily total';end if;
+ if r::text like '%activity-other%' or r::text like '%private-activity@example.invalid%' or r::text like '%PRIVATE CHILD%' or r::text like '%PRIVATE-IP%' or r::text like '%secret-hash%' then raise exception 'private or outside-scope data';end if;
+ r:=vektor_admin_activity(t,'activity-a',7,'student',s,0);
+ if r->>'history_total'<>'2' or jsonb_array_length(r->'history')<>2 then raise exception 'account history';end if;
+ r:=vektor_admin_activity(t,'activity-a',7,'student',other,0);
+ if r->>'history_total'<>'0' or jsonb_array_length(r->'history')<>0 then raise exception 'out-of-class history';end if;
+ r:=vektor_admin_activity(t,'activity-a',7,'student',s,100);
+ if r->>'history_total'<>'2' or jsonb_array_length(r->'history')<>0 then raise exception 'history page';end if;
+ if (vektor_admin_activity(t,'activity-a',999)->>'days')::int<>180 then raise exception 'retention clamp';end if;
+ begin perform vektor_admin_activity(nt,null,7);raise exception 'nonadmin activity';exception when sqlstate 'P0403' then null;end;
+ begin perform vektor_admin_activity(st,null,7);raise exception 'student activity';exception when sqlstate 'P0403' then null;end;
+ begin perform vektor_admin_activity('unknown',null,7);raise exception 'anonymous activity';exception when sqlstate 'P0401' then null;end;
+ if has_table_privilege('anon','vk_audit','select') then raise exception 'direct audit access';end if;
+end $$;rollback;select 'OK';
+""").endswith('OK'))
     rep('CX-26: только админ, тот же базовый отчёт, класс и обезличенные расходы', psql(r"""
 begin;
 do $$declare cid int;othercid int;s int;other int;a int;tid int;t text;nt text;st text;r jsonb;b jsonb;k text;v jsonb;begin
