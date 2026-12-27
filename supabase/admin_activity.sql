@@ -55,10 +55,10 @@ begin
    from accounts a left join login_stats ls using(role,id) left join last_known_login k using(role,id)
    left join learning e on a.role='student' and e.student_id=a.id
  ), by_day as (
-   select (ts at time zone 'Europe/Moscow')::date day,count(*) logins,count(distinct (role,id)) accounts
+   select (ts at time zone 'Europe/Moscow')::date as day_key,count(*) logins,count(distinct (role,id)) accounts
    from logins group by 1
  ), calendar as (
-   select g::date day from generate_series((since at time zone 'Europe/Moscow')::date,
+   select g::date as day_key from generate_series((since at time zone 'Europe/Moscow')::date,
        (as_of at time zone 'Europe/Moscow')::date,interval '1 day') g
  ), history as (
    select l.ts,l.role,l.id,a.login,a.class from logins l join accounts a using(role,id)
@@ -72,7 +72,7 @@ begin
    'returning_accounts',(select count(*) from summary where login_days>1),
    'learning_students',(select count(*) from summary where event_count>0),
    'accounts',coalesce((select jsonb_agg(to_jsonb(s) order by s.login_count desc,s.last_login desc nulls last,s.role,s.id) from summary s),'[]'::jsonb),
-   'daily',coalesce((select jsonb_agg(jsonb_build_object('day',c.day,'logins',coalesce(d.logins,0),'accounts',coalesce(d.accounts,0)) order by c.day) from calendar c left join by_day d using(day)),'[]'::jsonb),
+   'daily',coalesce((select jsonb_agg(jsonb_build_object('day',c.day_key,'logins',coalesce(d.logins,0),'accounts',coalesce(d.accounts,0)) order by c.day_key) from calendar c left join by_day d using(day_key)),'[]'::jsonb),
    'history_total',(select count(*) from history),
    'history_offset',p_offset,
    'history',coalesce((select jsonb_agg(to_jsonb(h) order by h.ts desc,h.role,h.id) from (
